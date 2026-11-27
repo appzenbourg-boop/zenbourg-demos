@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Same-day Courier: Order Demo</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: phone-sized order form on the left, dispatcher board on the right; one route accent */
+:root{--bg:#f3f4ef;--card:#fff;--ink:#16181d;--muted:#5d636d;--line:#dfe2db;--accent:#ff6a13;--ok:#0f9d58;--blue:#2563eb;
+ --display:"Space Grotesk",system-ui,sans-serif;--body:"Inter",system-ui,sans-serif}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 var(--body);padding:28px max(16px,4vw)}
+header{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;max-width:1180px;margin:0 auto 22px}
+h1{font:700 30px/1.1 var(--display);letter-spacing:-.5px}
+header p{color:var(--muted)}
+.tag{font:600 12px var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+main{display:grid;grid-template-columns:400px 1fr;gap:22px;max-width:1180px;margin:0 auto}
+@media(max-width:900px){main{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px;min-width:0}
+h2{font:700 19px var(--display);margin-bottom:14px}
+label{display:block;font-size:13px;font-weight:600;color:var(--muted);margin:12px 0 6px}
+input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;font:15px var(--body);background:#fafaf7}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:transparent}
+.route{position:relative;padding-left:22px}
+.route::before{content:"";position:absolute;left:7px;top:38px;bottom:30px;border-left:2px dashed var(--accent)}
+.dot{position:absolute;left:0;width:16px;height:16px;border-radius:50%;border:3px solid var(--accent);background:#fff}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button{cursor:pointer;border:0;border-radius:10px;font:600 15px var(--body)}
+.send{width:100%;margin-top:18px;padding:14px;background:var(--accent);color:#fff}
+.send:hover{filter:brightness(1.05)}
+.toast{margin-top:14px;padding:12px;border-radius:10px;background:#e8f6ee;color:#0b5d35;font-weight:500}
+.board{display:flex;flex-direction:column;gap:12px}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.filters button{padding:7px 12px;background:#eef0ea;color:var(--ink)}
+.filters button[aria-pressed=true]{background:var(--ink);color:#fff}
+.order{border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;grid-template-columns:1fr auto;gap:8px 14px;align-items:start}
+.order b{font-family:var(--display)}
+.order small{color:var(--muted)}
+.pill{font:600 12px var(--body);padding:4px 10px;border-radius:99px;white-space:nowrap}
+.NEW{background:#fff0e6;color:#b44700}.ASSIGNED{background:#e8efff;color:#1d4ed8}.PICKED{background:#f3e8ff;color:#7c3aed}.DELIVERED{background:#e8f6ee;color:#0b7a42}
+.acts{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
+.acts button{padding:7px 11px;background:#f1f2ee;color:var(--ink);font-size:13px}
+.empty{color:var(--muted);padding:30px;text-align:center;border:1px dashed var(--line);border-radius:12px}
+.note{max-width:1180px;margin:18px auto 0;color:var(--muted);font-size:13px}
+</style></head><body>
+<header><div><p class="tag">Working demo</p><h1>Same-day courier: order in 30 seconds</h1></div>
+<p>Customer side on the left, dispatcher board on the right. Try sending an order.</p></header>
+<main>
+<section class="card" aria-labelledby="f"><h2 id="f">New delivery</h2>
+<form id="form">
+ <div class="route">
+  <span class="dot" style="top:38px"></span><label for="pickup">Pickup address</label><input id="pickup" required placeholder="Shop 12, MG Road">
+  <span class="dot" style="top:112px"></span><label for="drop">Drop-off address</label><input id="drop" required placeholder="Flat 4B, Palm Residency">
+ </div>
+ <div class="row"><div><label for="name">Your name</label><input id="name" required placeholder="Priya"></div>
+ <div><label for="phone">Phone</label><input id="phone" required inputmode="tel" placeholder="98xxxxxx10"></div></div>
+ <div class="row"><div><label for="size">Package</label><select id="size"><option>Documents</option><option>Small box (under 5 kg)</option><option>Medium box (5-15 kg)</option></select></div>
+ <div><label for="when">Pickup</label><select id="when"><option>As soon as possible</option><option>Within 2 hours</option><option>Schedule for later today</option></select></div></div>
+ <label for="notes">Notes for rider (optional)</label><textarea id="notes" rows="2" placeholder="Call on arrival"></textarea>
+ <button class="send" type="submit">Send request</button>
+ <div id="toast" class="toast" hidden></div>
+</form></section>
+<section class="card" aria-labelledby="b"><h2 id="b">Dispatcher board</h2>
+ <div class="filters" id="filters"></div>
+ <div class="board" id="board"></div>
+</section>
+</main>
+<p class="note">Demo data stays in this browser only. The real build adds rider login, live map, SMS/WhatsApp updates and payments.</p>
+<script>
+const STATES=["NEW","ASSIGNED","PICKED","DELIVERED"],RIDERS=["Ravi","Imran","Sunil"];let filter="ALL";
+const load=()=>{try{return JSON.parse(localStorage.getItem("orders")||"null")}catch(e){return null}};
+const save=o=>{try{localStorage.setItem("orders",JSON.stringify(o))}catch(e){}};
+let orders=load()||[{id:"CR-1042",pickup:"Pharmacy, Vijay Nagar",drop:"Scheme 54, House 21",name:"Example customer",phone:"98xxxxxx21",size:"Documents",when:"As soon as possible",state:"ASSIGNED",rider:"Ravi",t:Date.now()-1500000}];
+const $=id=>document.getElementById(id);
+function render(){
+ $("filters").innerHTML=["ALL",...STATES].map(s=>`<button type="button" aria-pressed="${s===filter}" data-f="${s}">${s==="ALL"?"All":s[0]+s.slice(1).toLowerCase()} (${s==="ALL"?orders.length:orders.filter(o=>o.state===s).length})</button>`).join("");
+ const list=orders.filter(o=>filter==="ALL"||o.state===filter);
+ $("board").innerHTML=list.length?list.map(o=>{const i=STATES.indexOf(o.state);const mins=Math.max(1,Math.round((Date.now()-o.t)/60000));
+  return `<div class="order"><div><b>${o.id}</b> · <small>${mins} min ago · ${o.size}</small><div>${esc(o.pickup)} → ${esc(o.drop)}</div><small>${esc(o.name)} · ${esc(o.phone)}${o.rider?" · Rider: "+o.rider:""}</small></div>
+  <span class="pill ${o.state}">${o.state}</span><div class="acts">${i<3?`<button type="button" data-a="next" data-id="${o.id}">Mark ${STATES[i+1].toLowerCase()}</button>`:""}${i===0?RIDERS.map(r=>`<button type="button" data-a="rider" data-r="${r}" data-id="${o.id}">Assign ${r}</button>`).join(""):""}</div></div>`}).join(""):`<div class="empty">No orders here yet.</div>`;
+}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+$("form").addEventListener("submit",e=>{e.preventDefault();const id="CR-"+(1043+orders.length);
+ orders.unshift({id,pickup:$("pickup").value,drop:$("drop").value,name:$("name").value,phone:$("phone").value,size:$("size").value,when:$("when").value,state:"NEW",t:Date.now()});
+ save(orders);render();$("toast").hidden=false;$("toast").textContent=`Request ${id} sent. A rider will be assigned shortly.`;e.target.reset();});
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+ if(b.dataset.f){filter=b.dataset.f;render()}
+ const o=orders.find(x=>x.id===b.dataset.id);if(!o)return;
+ if(b.dataset.a==="rider"){o.rider=b.dataset.r;o.state="ASSIGNED"}
+ if(b.dataset.a==="next"){o.state=STATES[STATES.indexOf(o.state)+1]}
+ save(orders);render();});
+render();
+</script></body></html>
